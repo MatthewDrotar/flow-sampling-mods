@@ -1,0 +1,3 @@
+[submodule "trellis2_mod/TRELLIS.2"]
+	path = trellis2_mod/TRELLIS.2
+	url = https://github.com/microsoft/TRELLIS.2.git

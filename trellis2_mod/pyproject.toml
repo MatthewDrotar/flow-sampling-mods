@@ -1,0 +1,141 @@
+[project]
+name = "flow_sampling_mod"
+version = "0.1.0"
+description = "Custom TRELLIS.2 pipeline and sampler experiments"
+requires-python = ">=3.12,<3.13"
+dependencies = [
+    # --- torch (CUDA 13.0 wheels) ---
+    "torch==2.10.0",
+    "torchvision",
+    # --- TRELLIS.2 compiled extensions ---
+    "flash-attn==2.8.3.post2",
+    "nvdiffrast",
+    "nvdiffrec-render",
+    "cumesh",
+    "flex-gemm",
+    "o-voxel",
+    "utils3d",
+    # --- TRELLIS.2 dependencies ---
+    "transformers==4.57.6",
+    "huggingface-hub",
+    "safetensors",
+    "easydict",
+    "einops",
+    "kornia",
+    "timm",
+    "trimesh",
+    "plyfile",
+    "imageio",
+    "imageio-ffmpeg",
+    "opencv-python-headless>=4.13,<5",   # 5.x wheels are built without OpenEXR (needed for TRELLIS.2 HDRI .exr files)
+    "pillow",
+    "numpy",
+    "tqdm",
+    "zstandard",
+    "gradio>=6.17.3",
+    "tensorboard>=2.21.0",
+    "lpips>=0.1.4",
+    # --- My additional dependencies ---
+    "diffusers",
+    "open3d",
+    "pandas",
+    "matplotlib",
+    "scipy",
+    "accelerate>=1.16.0",
+    "bitsandbytes>=0.50.2",
+    "configargparse>=1.10.2",
+]
+
+[dependency-groups]
+# Development tools, notebooks and visualization scripts. Install with: uv sync --group dev
+dev = [
+    "ruff>=0.17.6",
+    "scipy-stubs~=1.18.1",
+    "python-dotenv>=1.2.4",
+    "ipykernel>=7.4.0",
+    "ipywidgets",
+    "ipympl",
+    "seaborn",
+    "plotly",
+    "kaleido>=1.5.2",
+    "pyvista",
+    "coloraide",
+    "scikit-learn",
+]
+
+# ---------------------------------------------------------------------------
+# Build: editable install puts this folder (sampling_mod) and the untouched
+# TRELLIS.2 checkout (trellis2) on sys.path via a .pth file.
+# ---------------------------------------------------------------------------
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["sampling_mod"]
+dev-mode-dirs = [".", "TRELLIS.2"]
+
+# ---------------------------------------------------------------------------
+# uv
+# ---------------------------------------------------------------------------
+[tool.uv]
+environments = ["sys_platform == 'linux'"]
+default-groups = []
+# o-voxel requires these as unpinned git URLs; force these pins everywhere.
+override-dependencies = [
+    "cumesh @ git+https://github.com/JeffreyXiang/CuMesh.git@c4ad6125924fcedfd13f0bd61520ca2d24eb7a87",
+    "flex-gemm @ git+https://github.com/JeffreyXiang/FlexGEMM.git@6dd94a859c26ee8246888502eada3dd8ad85532e",
+]
+
+[[tool.uv.index]]
+name = "pytorch-cu130"
+url = "https://download.pytorch.org/whl/cu130"
+explicit = true
+
+[tool.uv.sources]
+torch            = { index = "pytorch-cu130" }
+torchvision      = { index = "pytorch-cu130" }
+o-voxel          = { path = "TRELLIS.2/o-voxel", editable = true }
+nvdiffrast       = { git = "https://github.com/NVlabs/nvdiffrast.git", tag = "v0.4.0" }
+nvdiffrec-render = { git = "https://github.com/JeffreyXiang/nvdiffrec.git", rev = "b296927cc7fd01c2ac1087c8065c4d7248f72da4" }
+utils3d          = { git = "https://github.com/EasternJournalist/utils3d.git", rev = "9a4eb15e4021b67b12c460c7057d642626897ec8" }
+
+# CUDA packages to be compiled from source
+[tool.uv.extra-build-dependencies]
+flash-attn       = [{ requirement = "torch", match-runtime = true }, "ninja", "packaging", "psutil", "wheel"]
+nvdiffrast       = [{ requirement = "torch", match-runtime = true }, "ninja"]
+nvdiffrec-render = [{ requirement = "torch", match-runtime = true }, "ninja"]
+cumesh           = [{ requirement = "torch", match-runtime = true }, "ninja"]
+flex-gemm        = [{ requirement = "torch", match-runtime = true }, "ninja"]
+o-voxel          = [{ requirement = "torch", match-runtime = true }, "ninja"]
+
+# match-runtime needs static metadata. These two only have a setup.py that imports
+# torch, so declare their metadata here so uv can lock without building them.
+# Keep the versions in sync with the dependency list / git rev above.
+[[tool.uv.dependency-metadata]]
+name = "flash-attn"
+version = "2.8.3.post2"
+requires-dist = ["torch", "einops"]
+
+[[tool.uv.dependency-metadata]]
+name = "nvdiffrec-render"
+version = "0.0.0"   # setup.py declares no version; setuptools defaults to 0.0.0
+requires-dist = []
+
+# Build-time env vars
+[tool.uv.extra-build-variables]
+flash-attn       = { CUDA_HOME = "/usr/local/cuda-13.1", TORCH_CUDA_ARCH_LIST = "12.0", FLASH_ATTN_CUDA_ARCHS = "120", FLASH_ATTENTION_FORCE_BUILD = "TRUE", MAX_JOBS = "4" }
+nvdiffrast       = { CUDA_HOME = "/usr/local/cuda-13.1", TORCH_CUDA_ARCH_LIST = "12.0" }
+nvdiffrec-render = { CUDA_HOME = "/usr/local/cuda-13.1", TORCH_CUDA_ARCH_LIST = "12.0" }
+cumesh           = { CUDA_HOME = "/usr/local/cuda-13.1", TORCH_CUDA_ARCH_LIST = "12.0" }
+flex-gemm        = { CUDA_HOME = "/usr/local/cuda-13.1", TORCH_CUDA_ARCH_LIST = "12.0" }
+o-voxel          = { CUDA_HOME = "/usr/local/cuda-13.1", TORCH_CUDA_ARCH_LIST = "12.0" }
+
+# ---------------------------------------------------------------------------
+# Exclude TRELLIS.2 from lint and type checking
+# ---------------------------------------------------------------------------
+[tool.ruff]
+extend-exclude = ["TRELLIS.2"]
+
+[tool.pyright]
+exclude = ["TRELLIS.2", ".venv"]
